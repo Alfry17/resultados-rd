@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>El Profe Resultados</title>
+<link rel="manifest" href="manifest.webmanifest?v=1">
+<meta name="theme-color" content="#1e8c11">
+<link rel="icon" href="logo-192.png">
+<link rel="apple-touch-icon" href="logo-192.png">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#fff;color:#333;font:16px/1.35 system-ui,-apple-system,Roboto,sans-serif}
+  header{position:sticky;top:0;z-index:5;background:#1e8c11;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+  header img{width:38px;height:38px;border-radius:50%;background:#fff}
+  header h1{flex:1;margin:0;font-size:19px}
+  header button{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);border-radius:18px;padding:6px 12px}
+  .nav{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#f5f5f5;border-bottom:1px solid #e3e3e3}
+  .nav button{font:inherit;font-size:18px;width:40px;height:38px;border:1px solid #d6d6d6;border-radius:10px;background:#fff;color:#333}
+  .nav button:disabled{opacity:.35}
+  .nav select{flex:1;min-width:0;font:inherit;font-size:15px;padding:8px;border:1px solid #d6d6d6;border-radius:10px;background:#fff;color:#333}
+  .sec{padding:10px 16px;background:#f5f5f5;color:#1e8c11;font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #eaeaea}
+  .it{cursor:pointer}
+  .it-h{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid #eaeaea;font-size:19px}
+  .it-h .n{flex:1}
+  .dot{width:9px;height:9px;border-radius:50%;background:#00e600;margin-right:14px}
+  .chev{color:#555;font-size:26px;line-height:1;width:12px}
+  .it-b{display:flex;justify-content:space-between;align-items:flex-start;padding:12px 16px 14px;border-bottom:1px solid #eaeaea}
+  .gb{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin-right:9px;border-radius:50%;
+      background:radial-gradient(circle at 50% 42%,#5fb24f 0%,#2a9a1c 45%,#1e8c11 75%);color:#fff;font-size:20px;
+      text-shadow:0 0 6px rgba(255,255,255,.75);box-shadow:0 0 3px rgba(30,140,17,.5)}
+  .fecha{font-size:15px;white-space:nowrap}
+  .sin{color:#999;font-size:15px}
+  .nota{color:#888;font-size:13px;padding:12px 16px}
+  .cfg{padding:18px 16px}
+  .cfg input{width:100%;font:inherit;font-size:15px;padding:10px;border:1px solid #ccc;border-radius:10px;margin:10px 0}
+  .cfg button{font:inherit;background:#1e8c11;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:600}
+  .err{color:#c0392b;font-size:14px}
+</style>
+</head>
+<body>
+<header><img src="logo-192.png" alt=""><h1>El Profe Resultados</h1><button id="btnAct">↻</button></header>
+<main id="main"><p class="nota">Cargando…</p></main>
+<script>
+// Orden de los sorteos: [nombre en los datos, nombre en pantalla]
+const SECCIONES = [
+  ['Sorteos del día', [['La Primera Día','La Primera Día'], ['La Real','La Real'], ['Florida Día','Florida Día'], ['Gana Más','Gana Más'], ['NY Tarde','New York Tarde']]],
+  ['Sorteos de la noche', [['Loteka Noche','Loteka'], ['La Primera Noche','La Primera Noche'], ['Leidsa','Leidsa'], ['Nacional','Nacional'], ['Florida Noche','Florida Noche'], ['NY Noche','New York Noche']]],
+];
+const CLAVE_URL = 'resultadosApiUrl', CLAVE_DATOS = 'resultadosDatos';
+const $ = id => document.getElementById(id);
+const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let DATOS = [], fechaSel = null, ver = null;
+
+function config(msg){
+  $('main').innerHTML = `<div class="cfg"><b>Conecta la app con tus datos</b><br>Pega la URL de tu aplicación web de Apps Script (termina en <b>/exec</b>).
+    ${msg ? `<p class="err">${msg}</p>` : ''}<input id="inUrl" placeholder="https://script.google.com/macros/s/.../exec" value="${leer(CLAVE_URL) || ''}">
+    <button id="btnUrl">Guardar</button></div>`;
+}
+function cargar(){
+  const url = leer(CLAVE_URL);
+  if (!url) { config(); return; }
+  fetch(url + '?formato=json&t=' + Date.now())
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(d => { if (!d || !d.filas) throw new Error('sin datos'); guardar(CLAVE_DATOS, JSON.stringify(d)); DATOS = d.filas; render(); })
+    .catch(e => { const c = leer(CLAVE_DATOS); if (c) { DATOS = JSON.parse(c).filas; render(); } else config('No se pudieron leer los datos (' + e.message + ').'); });
+}
+const fechaLarga = f => { const t = new Date(f + 'T12:00:00').toLocaleDateString('es-DO', { weekday:'long', day:'numeric', month:'long', year:'numeric' }); return t[0].toUpperCase() + t.slice(1); };
+const fechaCorta = f => new Date(f + 'T12:00:00').toLocaleDateString('es-DO', { day:'numeric', month:'short', year:'numeric' }).replace(/\./g, '').replace(/ de /g, ' ');
+function item(clave, nombre, f, clic){
+  return `<div class="it" ${clic ? `data-v="${clave}"` : ''}><div class="it-h"><span class="n">${nombre}</span>
+    <span class="dot" style="${f ? '' : 'background:#bbb'}"></span><span class="chev">${clic ? '›' : ''}</span></div>
+    <div class="it-b"><div>${f ? [f[2], f[3], f[4]].map(n => `<span class="gb">${n}</span>`).join('') : '<span class="sin">Sin resultado</span>'}</div>
+    <span class="fecha">${f ? fechaCorta(f[0]) : ''}</span></div></div>`;
+}
+function nombreDe(clave){ for (const [, l] of SECCIONES) for (const [c, n] of l) if (c === clave) return n; return clave; }
+function render(){
+  const fechas = [...new Set(DATOS.map(f => f[0]))].sort().reverse();
+  if (!fechas.length) { $('main').innerHTML = '<p class="nota">Todavía no hay resultados.</p>'; return; }
+  if (ver) {
+    const hist = DATOS.filter(f => f[1] === ver).sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 30);
+    $('main').innerHTML = `<div class="nav"><button id="volver">‹</button><b style="flex:1">${nombreDe(ver)}</b></div>` +
+      hist.map(f => item(ver, nombreDe(ver), f, false)).join('') + '<p class="nota">Últimos 30 resultados.</p>';
+    return;
+  }
+  if (!fechaSel || !fechas.includes(fechaSel)) fechaSel = fechas[0];
+  const i = fechas.indexOf(fechaSel);
+  const dia = {}; DATOS.forEach(f => { if (f[0] === fechaSel) dia[f[1]] = f; });
+  let h = `<div class="nav"><button id="ant" ${i >= fechas.length - 1 ? 'disabled' : ''}>‹</button>
+    <select id="sel">${fechas.map(f => `<option value="${f}" ${f === fechaSel ? 'selected' : ''}>${fechaLarga(f)}</option>`).join('')}</select>
+    <button id="sig" ${i <= 0 ? 'disabled' : ''}>›</button></div>`;
+  for (const [titulo, lista] of SECCIONES) {
+    h += `<div class="sec">${titulo}</div>` + lista.map(([c, n]) => item(c, n, dia[c], true)).join('');
+  }
+  h += '<p class="nota">Toca un sorteo para ver su historial. Verifica siempre con la lotería oficial antes de cobrar un premio.</p>';
+  $('main').innerHTML = h;
+}
+document.addEventListener('click', e => {
+  if (e.target.id === 'btnAct') { cargar(); return; }
+  if (e.target.id === 'btnUrl') { const u = $('inUrl').value.trim().split('?')[0].replace(/\/+$/, '');
+    if (!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(u)) { config('Esa URL no parece correcta: debe empezar con https://script.google.com y terminar en /exec'); return; }
+    guardar(CLAVE_URL, u); cargar(); return; }
+  if (e.target.id === 'volver') { ver = null; render(); return; }
+  if (e.target.id === 'ant' || e.target.id === 'sig') { const fs = [...new Set(DATOS.map(f => f[0]))].sort().reverse();
+    const j = fs.indexOf(fechaSel) + (e.target.id === 'ant' ? 1 : -1); if (fs[j]) { fechaSel = fs[j]; render(); } return; }
+  const it = e.target.closest('[data-v]'); if (it) { ver = it.dataset.v; render(); window.scrollTo(0, 0); }
+});
+document.addEventListener('change', e => { if (e.target.id === 'sel') { fechaSel = e.target.value; render(); } });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+cargar();
+</script>
+</body>
+</html>
